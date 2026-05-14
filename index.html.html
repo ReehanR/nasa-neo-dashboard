@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASA NEO Tracker — Near-Earth Object Insights</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --space: #020b18;
+    --space2: #041428;
+    --panel: #071e33;
+    --panel2: #0a2540;
+    --border: rgba(0,200,255,0.12);
+    --border2: rgba(0,200,255,0.25);
+    --accent: #00c8ff;
+    --accent2: #ff6b35;
+    --hazard: #ff3b3b;
+    --safe: #00e5a0;
+    --text: #cde8ff;
+    --muted: #5a8aa8;
+    --card-glow: 0 0 24px rgba(0,200,255,0.07);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--space);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* STARFIELD */
+  #stars {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(1px 1px at 10% 15%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 40%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 40% 70%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 20%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 75% 55%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 85% 80%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 92% 10%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 5% 85%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 90%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 5%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 68% 42%, rgba(255,255,255,0.7) 0%, transparent 100%),
+      radial-gradient(1px 1px at 15% 62%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 30%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 48%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(1.5px 1.5px at 90% 65%, rgba(255,255,255,0.6) 0%, transparent 100%);
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 40px; height: 64px;
+    background: rgba(2,11,24,0.85);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+  }
+  .nav-brand {
+    display: flex; align-items: center; gap: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px; letter-spacing: 0.12em; color: var(--accent);
+  }
+  .nav-brand .dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .nav-links { display: flex; gap: 32px; }
+  .nav-links a {
+    font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); text-decoration: none;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+  .nav-status {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--safe);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .nav-status::before { content: ''; width: 6px; height: 6px; background: var(--safe); border-radius: 50%; animation: blink 2s infinite; }
+
+  /* MAIN LAYOUT */
+  main { position: relative; z-index: 1; padding-top: 64px; }
+
+  /* HERO */
+  .hero {
+    padding: 80px 40px 60px;
+    text-align: center;
+    position: relative;
+  }
+  .hero-tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; letter-spacing: 0.2em;
+    color: var(--accent); text-transform: uppercase;
+    border: 1px solid var(--border2);
+    padding: 6px 16px; border-radius: 20px;
+    margin-bottom: 28px;
+    background: rgba(0,200,255,0.05);
+  }
+  .hero h1 {
+    font-size: clamp(36px, 6vw, 72px);
+    font-weight: 800; line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: #fff;
+    margin-bottom: 20px;
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero p {
+    font-size: 17px; color: var(--muted);
+    max-width: 560px; margin: 0 auto 48px;
+    line-height: 1.7;
+  }
+
+  /* ORBIT RING */
+  .orbit-ring {
+    width: 320px; height: 320px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    margin: 0 auto 60px;
+    position: relative;
+    animation: rotate 20s linear infinite;
+  }
+  .orbit-ring::before {
+    content: '';
+    position: absolute; top: -6px; left: 50%;
+    width: 12px; height: 12px;
+    background: var(--accent2); border-radius: 50%;
+    box-shadow: 0 0 16px var(--accent2);
+    transform: translateX(-50%);
+  }
+  .orbit-inner {
+    position: absolute; inset: 40px;
+    border: 1px solid rgba(0,200,255,0.07);
+    border-radius: 50%;
+    animation: rotate 12s linear infinite reverse;
+  }
+  .orbit-inner::before {
+    content: '';
+    position: absolute; bottom: -5px; left: 50%;
+    width: 10px; height: 10px;
+    background: var(--safe); border-radius: 50%;
+    box-shadow: 0 0 12px var(--safe);
+    transform: translateX(-50%);
+  }
+  .orbit-center {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    animation: rotate-reverse 20s linear infinite;
+  }
+  .orbit-center svg { width: 80px; height: 80px; }
+  @keyframes rotate { from{transform:rotate(0)} to{transform:rotate(360deg)} }
+  @keyframes rotate-reverse { from{transform:rotate(0)} to{transform:rotate(-360deg)} }
+
+  /* SECTION */
+  section { padding: 60px 40px; max-width: 1280px; margin: 0 auto; }
+  section + section { padding-top: 0; }
+  .section-header {
+    display: flex; align-items: baseline; gap: 16px;
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .section-title {
+    font-size: 22px; font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .section-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px; color: var(--accent);
+    border: 1px solid var(--border2);
+    padding: 2px 8px; border-radius: 4px;
+  }
+
+  /* METRIC CARDS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+  .metric-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 20px;
+    box-shadow: var(--card-glow);
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .metric-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .metric-card.blue::before { background: var(--accent); }
+  .metric-card.orange::before { background: var(--accent2); }
+  .metric-card.red::before { background: var(--hazard); }
+  .metric-card.green::before { background: var(--safe); }
+  .metric-card.purple::before { background: #a78bfa; }
+  .metric-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .metric-value {
+    font-size: 32px; font-weight: 800;
+    line-height: 1; letter-spacing: -0.02em;
+  }
+  .metric-card.blue .metric-value { color: var(--accent); }
+  .metric-card.orange .metric-value { color: var(--accent2); }
+  .metric-card.red .metric-value { color: var(--hazard); }
+  .metric-card.green .metric-value { color: var(--safe); }
+  .metric-card.purple .metric-value { color: #a78bfa; }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* PROJECT FLOW */
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .step-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 22px;
+    box-shadow: var(--card-glow);
+    position: relative; overflow: hidden;
+    transition: border-color 0.25s, transform 0.25s;
+  }
+  .step-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+  .step-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 36px; font-weight: 700;
+    color: rgba(0,200,255,0.1);
+    position: absolute; top: 16px; right: 20px;
+    line-height: 1;
+  }
+  .step-icon {
+    font-size: 28px; margin-bottom: 14px;
+  }
+  .step-title {
+    font-size: 15px; font-weight: 600;
+    margin-bottom: 10px; color: #fff;
+  }
+  .step-desc { font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .step-tags {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 16px;
+  }
+  .tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; letter-spacing: 0.08em;
+    color: var(--accent); background: rgba(0,200,255,0.08);
+    border: 1px solid rgba(0,200,255,0.2);
+    padding: 3px 8px; border-radius: 4px;
+  }
+
+  /* SQL QUERIES PANEL */
+  .queries-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+  .query-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex; gap: 16px;
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+  .query-card:hover { border-color: var(--border2); }
+  .query-card:hover .query-icon { color: var(--accent); }
+  .query-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--accent);
+    min-width: 28px;
+  }
+  .query-text { font-size: 13px; color: var(--text); line-height: 1.6; }
+  .query-icon { font-size: 16px; color: var(--muted); margin-left: auto; flex-shrink: 0; transition: color 0.2s; }
+
+  /* SQL PREVIEW */
+  .sql-block {
+    background: #020d1a;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    overflow-x: auto;
+    margin-top: 24px;
+  }
+  .sql-kw { color: var(--accent); }
+  .sql-fn { color: #a78bfa; }
+  .sql-str { color: var(--safe); }
+  .sql-cmt { color: var(--muted); font-style: italic; }
+  .sql-num { color: var(--accent2); }
+
+  /* DB SCHEMA */
+  .schema-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media(max-width: 700px) { .schema-grid { grid-template-columns: 1fr; } }
+  .schema-table {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--card-glow);
+  }
+  .schema-header {
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .schema-table-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px; color: var(--accent); font-weight: 700;
+  }
+  .schema-badge {
+    font-size: 10px; letter-spacing: 0.1em;
+    color: var(--muted); background: rgba(0,200,255,0.06);
+    border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .schema-row {
+    display: flex; align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    transition: background 0.15s;
+  }
+  .schema-row:last-child { border-bottom: none; }
+  .schema-row:hover { background: rgba(0,200,255,0.03); }
+  .schema-pk {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: var(--accent2);
+    border: 1px solid rgba(255,107,53,0.3);
+    padding: 1px 5px; border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .schema-fk {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: #a78bfa;
+    border: 1px solid rgba(167,139,250,0.3);
+    padding: 1px 5px; border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .schema-field { font-size: 13px; color: var(--text); flex: 1; }
+  .schema-type {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--muted);
+  }
+
+  /* CHARTS SECTION */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media(max-width: 800px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--card-glow);
+  }
+  .chart-title {
+    font-size: 13px; font-weight: 600;
+    color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.1em; margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* FILTERS PANEL */
+  .filters-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    box-shadow: var(--card-glow);
+    margin-bottom: 24px;
+  }
+  .filters-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 8px; }
+  .filter-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .filter-control {
+    background: var(--space2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+    appearance: none;
+  }
+  .filter-control:focus { border-color: var(--accent); }
+  .filter-range {
+    -webkit-appearance: none;
+    height: 4px;
+    background: var(--border2);
+    border-radius: 2px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .filter-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    background: var(--accent); border-radius: 50%;
+    cursor: pointer; border: 2px solid var(--space);
+  }
+  .filter-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--accent);
+    text-align: right;
+  }
+  .filter-toggle {
+    display: flex; gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden;
+  }
+  .toggle-btn {
+    flex: 1; padding: 10px 8px;
+    background: transparent; border: none;
+    color: var(--muted); font-family: 'Syne', sans-serif;
+    font-size: 12px; cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .toggle-btn.active { background: rgba(0,200,255,0.12); color: var(--accent); }
+  .toggle-btn:not(:last-child) { border-right: 1px solid var(--border); }
+
+  /* DATA TABLE */
+  .table-wrapper {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--card-glow);
+  }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table thead { background: var(--panel2); }
+  .data-table th {
+    text-align: left; padding: 14px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .data-table td {
+    padding: 13px 16px;
+    border-bottom: 1px solid rgba(0,200,255,0.06);
+    color: var(--text);
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(0,200,255,0.03); }
+  .hazard-badge {
+    display: inline-block;
+    padding: 3px 10px; border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  }
+  .hazard-yes { background: rgba(255,59,59,0.12); color: var(--hazard); border: 1px solid rgba(255,59,59,0.25); }
+  .hazard-no { background: rgba(0,229,160,0.1); color: var(--safe); border: 1px solid rgba(0,229,160,0.2); }
+  .mono { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); }
+
+  /* STREAMLIT SECTION */
+  .ui-mockup {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 0;
+    background: #0a1929;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    min-height: 500px;
+    box-shadow: var(--card-glow);
+  }
+  .ui-sidebar {
+    background: #051015;
+    border-right: 1px solid var(--border);
+    padding: 24px 16px;
+  }
+  .ui-sidebar-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; letter-spacing: 0.15em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 20px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-sidebar-query {
+    padding: 10px 12px; border-radius: 8px;
+    font-size: 11px; color: var(--muted);
+    cursor: pointer; transition: all 0.15s;
+    margin-bottom: 4px; line-height: 1.5;
+  }
+  .ui-sidebar-query:hover { background: rgba(0,200,255,0.06); color: var(--text); }
+  .ui-sidebar-query.active { background: rgba(0,200,255,0.1); color: var(--accent); }
+  .ui-main { padding: 28px; }
+  .ui-main-title {
+    font-size: 16px; font-weight: 600;
+    margin-bottom: 20px; color: #fff;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ui-result-row {
+    display: flex; justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(0,200,255,0.06);
+    font-size: 12px;
+    transition: background 0.1s;
+  }
+  .ui-result-row:hover { background: rgba(0,200,255,0.04); }
+  .ui-result-name { color: var(--text); font-weight: 500; }
+  .ui-result-val { color: var(--accent); font-family: 'Space Mono', monospace; font-size: 11px; }
+
+  /* TECH TAGS */
+  .tech-cloud {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-top: 8px;
+  }
+  .tech-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s;
+    cursor: default;
+  }
+  .tech-tag:hover { border-color: var(--accent); color: var(--accent); background: rgba(0,200,255,0.05); }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    position: relative; z-index: 1;
+    letter-spacing: 0.06em;
+  }
+  footer span { color: var(--accent); }
+
+  /* ANIMATIONS */
+  .fade-in { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .fade-in.visible { opacity: 1; transform: none; }
+
+  /* RESPONSIVE */
+  @media(max-width: 768px) {
+    nav { padding: 0 20px; }
+    .nav-links { display: none; }
+    section { padding: 40px 20px; }
+    .hero { padding: 60px 20px 40px; }
+    .ui-mockup { grid-template-columns: 1fr; }
+    .ui-sidebar { display: none; }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <span class="dot"></span>
+    NEO TRACKER
+  </div>
+  <div class="nav-links">
+    <a href="#overview">Overview</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#schema">Schema</a>
+    <a href="#queries">Queries</a>
+    <a href="#dashboard">Dashboard</a>
+  </div>
+  <div class="nav-status">LIVE FEED ACTIVE</div>
+</nav>
+
+<main>
+  <!-- HERO -->
+  <div class="hero" id="overview">
+    <div class="hero-tag">NASA Near-Earth Object API Project</div>
+    <h1>Track Asteroids.<br><span>Decode the Cosmos.</span></h1>
+    <p>An end-to-end data engineering pipeline extracting 10,000+ NEO records from NASA's API, powering real-time analytical insights through SQL and Streamlit.</p>
+
+    <div class="orbit-ring">
+      <div class="orbit-inner"></div>
+      <div class="orbit-center">
+        <svg viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="40" cy="40" r="22" fill="#0a2540" stroke="#00c8ff" stroke-width="1.5"/>
+          <circle cx="40" cy="40" r="14" fill="#051015" stroke="rgba(0,200,255,0.3)" stroke-width="1"/>
+          <circle cx="40" cy="40" r="5" fill="#00c8ff"/>
+          <circle cx="40" cy="40" r="3" fill="#00c8ff" opacity="0.4"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <section>
+    <div class="section-header">
+      <span class="section-num">01</span>
+      <h2 class="section-title">Project Metrics</h2>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card blue">
+        <div class="metric-label">Total Records</div>
+        <div class="metric-value">10,000+</div>
+        <div class="metric-sub">Asteroid close-approach events</div>
+      </div>
+      <div class="metric-card orange">
+        <div class="metric-label">Date Coverage</div>
+        <div class="metric-value">2024+</div>
+        <div class="metric-sub">Starting Jan 1, paginated</div>
+      </div>
+      <div class="metric-card red">
+        <div class="metric-label">Hazardous NEOs</div>
+        <div class="metric-value">~18%</div>
+        <div class="metric-sub">Potentially hazardous asteroids</div>
+      </div>
+      <div class="metric-card green">
+        <div class="metric-label">API Endpoint</div>
+        <div class="metric-value">NASA</div>
+        <div class="metric-sub">api.nasa.gov/neo/rest/v1/feed</div>
+      </div>
+      <div class="metric-card purple">
+        <div class="metric-label">SQL Queries</div>
+        <div class="metric-value">15+</div>
+        <div class="metric-sub">Analytical insights delivered</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PIPELINE -->
+  <section id="pipeline">
+    <div class="section-header">
+      <span class="section-num">02</span>
+      <h2 class="section-title">Data Pipeline</h2>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <div class="step-icon">🔑</div>
+        <div class="step-title">Get NASA API Key</div>
+        <div class="step-desc">Register at api.nasa.gov, receive API key via email. Format the endpoint URL with your key, start date and end date parameters.</div>
+        <div class="step-tags"><span class="tag">REST API</span><span class="tag">AUTH</span></div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <div class="step-icon">📡</div>
+        <div class="step-title">Extract with Pagination</div>
+        <div class="step-desc">Start from 2024-01-01 with 7-day windows. Follow next links to paginate. Loop until 10,000 asteroid records are collected across all date ranges.</div>
+        <div class="step-tags"><span class="tag">PAGINATION</span><span class="tag">JSON</span></div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <div class="step-icon">🧹</div>
+        <div class="step-title">Clean & Transform</div>
+        <div class="step-desc">Extract required fields, convert strings to numeric types, parse date strings with strptime(), handle nulls with .get() defaults for safe insertion.</div>
+        <div class="step-tags"><span class="tag">PYTHON</span><span class="tag">ETL</span></div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">04</span>
+        <div class="step-icon">🗄️</div>
+        <div class="step-title">SQL Insertion</div>
+        <div class="step-desc">Create asteroids and close_approach tables in MySQL/PostgreSQL/SQLite. Insert parsed data via Python cursor with parameterized INSERT queries.</div>
+        <div class="step-tags"><span class="tag">SQL</span><span class="tag">SCHEMA</span></div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">05</span>
+        <div class="step-icon">📊</div>
+        <div class="step-title">Analytical Queries</div>
+        <div class="step-desc">Run 15+ predefined SQL queries for insights: fastest asteroids, hazardous NEOs, monthly trends, closest approaches, velocity analysis and more.</div>
+        <div class="step-tags"><span class="tag">ANALYTICS</span><span class="tag">JOINS</span></div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">06</span>
+        <div class="step-icon">🖥️</div>
+        <div class="step-title">Streamlit Dashboard</div>
+        <div class="step-desc">Build interactive UI with sidebar query selector, sliders, date pickers and selectboxes. Display filtered results as tables and visualizations.</div>
+        <div class="step-tags"><span class="tag">STREAMLIT</span><span class="tag">UI</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCHEMA -->
+  <section id="schema">
+    <div class="section-header">
+      <span class="section-num">03</span>
+      <h2 class="section-title">Database Schema</h2>
+    </div>
+    <div class="schema-grid">
+      <div class="schema-table">
+        <div class="schema-header">
+          <span class="schema-table-name">asteroids</span>
+          <span class="schema-badge">Table 1</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">id</span>
+          <span class="schema-type">INT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">name</span>
+          <span class="schema-type">VARCHAR</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">absolute_magnitude_h</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">estimated_diameter_min_km</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">estimated_diameter_max_km</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">is_potentially_hazardous_asteroid</span>
+          <span class="schema-type">BOOLEAN</span>
+        </div>
+      </div>
+      <div class="schema-table">
+        <div class="schema-header">
+          <span class="schema-table-name">close_approach</span>
+          <span class="schema-badge">Table 2</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-pk">FK</span>
+          <span class="schema-field">neo_reference_id</span>
+          <span class="schema-type">INT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">close_approach_date</span>
+          <span class="schema-type">DATE</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">relative_velocity_kmph</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">astronomical (AU)</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">miss_distance_km</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">miss_distance_lunar</span>
+          <span class="schema-type">FLOAT</span>
+        </div>
+        <div class="schema-row">
+          <span class="schema-field">orbiting_body</span>
+          <span class="schema-type">VARCHAR</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SQL Sample -->
+    <div class="sql-block">
+<span class="sql-cmt">-- Create asteroids table</span>
+<span class="sql-kw">CREATE TABLE</span> asteroids (
+  id                              <span class="sql-kw">INT</span>,
+  name                            <span class="sql-kw">VARCHAR</span>(<span class="sql-num">255</span>),
+  absolute_magnitude_h            <span class="sql-kw">FLOAT</span>,
+  estimated_diameter_min_km       <span class="sql-kw">FLOAT</span>,
+  estimated_diameter_max_km       <span class="sql-kw">FLOAT</span>,
+  is_potentially_hazardous        <span class="sql-kw">BOOLEAN</span>
+);
+
+<span class="sql-cmt">-- Create close_approach table</span>
+<span class="sql-kw">CREATE TABLE</span> close_approach (
+  neo_reference_id               <span class="sql-kw">INT</span>,
+  close_approach_date            <span class="sql-kw">DATE</span>,
+  relative_velocity_kmph         <span class="sql-kw">FLOAT</span>,
+  astronomical                   <span class="sql-kw">FLOAT</span>,
+  miss_distance_km               <span class="sql-kw">FLOAT</span>,
+  miss_distance_lunar            <span class="sql-kw">FLOAT</span>,
+  orbiting_body                  <span class="sql-kw">VARCHAR</span>(<span class="sql-num">100</span>),
+  <span class="sql-kw">FOREIGN KEY</span> (neo_reference_id) <span class="sql-kw">REFERENCES</span> asteroids(id)
+);
+    </div>
+  </section>
+
+  <!-- CHARTS -->
+  <section>
+    <div class="section-header">
+      <span class="section-num">04</span>
+      <h2 class="section-title">Data Insights Preview</h2>
+    </div>
+    <div class="charts-grid">
+      <div class="chart-panel">
+        <div class="chart-title">Hazardous vs Non-Hazardous NEOs</div>
+        <div style="position:relative; height:260px;">
+          <canvas id="hazardChart" role="img" aria-label="Doughnut chart: 82% non-hazardous, 18% hazardous asteroids">82% non-hazardous, 18% hazardous.</canvas>
+        </div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Monthly Asteroid Approaches (Sample)</div>
+        <div style="position:relative; height:260px;">
+          <canvas id="monthChart" role="img" aria-label="Bar chart showing asteroid approach counts per month">Monthly asteroid approach frequency.</canvas>
+        </div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Velocity Distribution (km/h)</div>
+        <div style="position:relative; height:260px;">
+          <canvas id="velocityChart" role="img" aria-label="Histogram of asteroid velocities">Velocity distribution histogram.</canvas>
+        </div>
+      </div>
+      <div class="chart-panel">
+        <div class="chart-title">Miss Distance — Lunar vs Astronomical</div>
+        <div style="position:relative; height:260px;">
+          <canvas id="distanceChart" role="img" aria-label="Scatter chart of miss distances">Lunar vs astronomical miss distances.</canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SQL QUERIES -->
+  <section id="queries">
+    <div class="section-header">
+      <span class="section-num">05</span>
+      <h2 class="section-title">SQL Analytical Queries</h2>
+    </div>
+    <div class="queries-grid">
+      <div class="query-card" onclick="showQuery(0)">
+        <span class="query-num">Q01</span>
+        <span class="query-text">Count how many times each asteroid has approached Earth</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(1)">
+        <span class="query-num">Q02</span>
+        <span class="query-text">Average velocity of each asteroid over multiple approaches</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(2)">
+        <span class="query-num">Q03</span>
+        <span class="query-text">List top 10 fastest asteroids</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(3)">
+        <span class="query-num">Q04</span>
+        <span class="query-text">Potentially hazardous asteroids with more than 3 approaches</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(4)">
+        <span class="query-num">Q05</span>
+        <span class="query-text">Find the month with the most asteroid approaches</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(5)">
+        <span class="query-num">Q06</span>
+        <span class="query-text">Get the asteroid with the fastest ever approach speed</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(6)">
+        <span class="query-num">Q07</span>
+        <span class="query-text">Sort asteroids by maximum estimated diameter (descending)</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(7)">
+        <span class="query-num">Q08</span>
+        <span class="query-text">Asteroids whose closest approach is getting nearer over time</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(8)">
+        <span class="query-num">Q09</span>
+        <span class="query-text">Each asteroid's name, date and miss distance of closest approach</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(9)">
+        <span class="query-num">Q10</span>
+        <span class="query-text">Asteroids that approached with velocity &gt; 50,000 km/h</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(10)">
+        <span class="query-num">Q11</span>
+        <span class="query-text">Count how many approaches happened per month</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(11)">
+        <span class="query-num">Q12</span>
+        <span class="query-text">Find asteroid with the highest brightness (lowest magnitude)</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(12)">
+        <span class="query-num">Q13</span>
+        <span class="query-text">Count hazardous vs non-hazardous asteroids</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(13)">
+        <span class="query-num">Q14</span>
+        <span class="query-text">Asteroids that passed closer than the Moon (less than 1 LD)</span>
+        <span class="query-icon">▶</span>
+      </div>
+      <div class="query-card" onclick="showQuery(14)">
+        <span class="query-num">Q15</span>
+        <span class="query-text">Asteroids that came within 0.05 AU astronomical distance</span>
+        <span class="query-icon">▶</span>
+      </div>
+    </div>
+
+    <!-- SQL Preview Panel -->
+    <div class="sql-block" id="sqlPreview">
+<span class="sql-cmt">-- Q01: Count how many times each asteroid has approached Earth</span>
+<span class="sql-kw">SELECT</span> a.name, <span class="sql-fn">COUNT</span>(ca.neo_reference_id) <span class="sql-kw">AS</span> approach_count
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">GROUP BY</span> a.name
+<span class="sql-kw">ORDER BY</span> approach_count <span class="sql-kw">DESC</span>;
+    </div>
+  </section>
+
+  <!-- FILTER DASHBOARD -->
+  <section id="dashboard">
+    <div class="section-header">
+      <span class="section-num">06</span>
+      <h2 class="section-title">Streamlit Dashboard Preview</h2>
+    </div>
+
+    <!-- Filter Panel -->
+    <div class="filters-panel">
+      <div style="font-family:'Space Mono',monospace; font-size:11px; letter-spacing:0.15em; text-transform:uppercase; color:var(--accent); margin-bottom:24px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+        Filter Controls (Simulated Streamlit Widgets)
+      </div>
+      <div class="filters-grid">
+        <div class="filter-group">
+          <span class="filter-label">Close Approach Date From</span>
+          <input type="date" class="filter-control" id="dateFrom" value="2024-01-01" onchange="applyFilters()">
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Close Approach Date To</span>
+          <input type="date" class="filter-control" id="dateTo" value="2024-12-31" onchange="applyFilters()">
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Max Velocity (km/h)</span>
+          <input type="range" class="filter-control filter-range" id="velocityRange" min="5000" max="150000" value="100000" step="1000" oninput="updateRange('velocityRange','velocityVal');applyFilters()">
+          <span class="filter-value" id="velocityVal">100,000 km/h</span>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Max Astronomical Units (AU)</span>
+          <input type="range" class="filter-control filter-range" id="auRange" min="0.01" max="0.5" value="0.5" step="0.01" oninput="updateRange('auRange','auVal');applyFilters()">
+          <span class="filter-value" id="auVal">0.50 AU</span>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Max Lunar Distance (LD)</span>
+          <input type="range" class="filter-control filter-range" id="ldRange" min="1" max="200" value="200" step="1" oninput="updateRange('ldRange','ldVal');applyFilters()">
+          <span class="filter-value" id="ldVal">200 LD</span>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Hazardous Status</span>
+          <div class="filter-toggle">
+            <button class="toggle-btn active" onclick="setHazard('all',this)">All</button>
+            <button class="toggle-btn" onclick="setHazard('yes',this)">Hazardous</button>
+            <button class="toggle-btn" onclick="setHazard('no',this)">Safe</button>
+          </div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Min Diameter (km)</span>
+          <input type="range" class="filter-control filter-range" id="diamRange" min="0" max="5" value="0" step="0.1" oninput="updateRange('diamRange','diamVal');applyFilters()">
+          <span class="filter-value" id="diamVal">0.0 km</span>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Orbiting Body</span>
+          <select class="filter-control" id="orbitBody" onchange="applyFilters()">
+            <option value="all">All Bodies</option>
+            <option value="Earth">Earth</option>
+            <option value="Mars">Mars</option>
+            <option value="Venus">Venus</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Simulated Data Table -->
+    <div class="table-wrapper">
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); background:var(--panel2);">
+        <span style="font-family:'Space Mono',monospace; font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted);">Filtered Results</span>
+        <span style="font-family:'Space Mono',monospace; font-size:11px; color:var(--accent);" id="rowCount">8 records shown</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="dataTable">
+          <thead>
+            <tr>
+              <th>Asteroid Name</th>
+              <th>Date</th>
+              <th>Velocity (km/h)</th>
+              <th>AU</th>
+              <th>Miss Dist. (km)</th>
+              <th>Lunar Dist.</th>
+              <th>Diameter Max</th>
+              <th>Hazardous</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Streamlit UI Mockup -->
+    <div style="margin-top:32px;">
+      <div style="font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); letter-spacing:0.1em; margin-bottom:16px; text-transform:uppercase;">
+        Streamlit Sidebar — Query Selector
+      </div>
+      <div class="ui-mockup">
+        <div class="ui-sidebar">
+          <div class="ui-sidebar-title">Select Query</div>
+          <div class="ui-sidebar-query active" onclick="selectSidebarQuery(this, 0)">Top 10 Fastest Asteroids</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 1)">Hazardous Approaches &gt; 3x</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 2)">Closest Moon Passes</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 3)">Monthly Approach Count</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 4)">Avg Velocity by Asteroid</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 5)">Within 0.05 AU</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 6)">Largest Diameter Asteroids</div>
+          <div class="ui-sidebar-query" onclick="selectSidebarQuery(this, 7)">Highest Brightness (Min Mag)</div>
+        </div>
+        <div class="ui-main">
+          <div class="ui-main-title" id="uiQueryTitle">Top 10 Fastest Asteroids</div>
+          <div id="uiResults"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECH TAGS -->
+  <section>
+    <div class="section-header">
+      <span class="section-num">07</span>
+      <h2 class="section-title">Technical Stack</h2>
+    </div>
+    <div class="tech-cloud">
+      <span class="tech-tag">Python</span>
+      <span class="tech-tag">NASA API</span>
+      <span class="tech-tag">JSON Parsing</span>
+      <span class="tech-tag">Pagination</span>
+      <span class="tech-tag">SQL</span>
+      <span class="tech-tag">MySQL</span>
+      <span class="tech-tag">PostgreSQL</span>
+      <span class="tech-tag">SQLite</span>
+      <span class="tech-tag">Streamlit</span>
+      <span class="tech-tag">Data Cleaning</span>
+      <span class="tech-tag">ETL Pipeline</span>
+      <span class="tech-tag">API Integration</span>
+      <span class="tech-tag">SQL Joins</span>
+      <span class="tech-tag">Data Filtering</span>
+      <span class="tech-tag">Astroinformatics</span>
+      <span class="tech-tag">Query Optimization</span>
+      <span class="tech-tag">Chart.js</span>
+      <span class="tech-tag">Space Data Analysis</span>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>🚀 NASA NEO Tracking & Insights · Built with <span>Python · SQL · Streamlit</span></p>
+  <p style="margin-top:8px;">Data Source: <span>api.nasa.gov</span> · Domain: Space Research & Astronomical Data Analysis</p>
+</footer>
+
+<script>
+// ─── SAMPLE DATA ─────────────────────────────────────────
+const sampleData = [
+  {name:"(2024 AB3)", date:"2024-01-05", vel:87432, au:0.023, dist:3440000, ld:8.9, diam:0.48, hazard:true},
+  {name:"(2024 BK1)", date:"2024-01-12", vel:43210, au:0.091, dist:13600000, ld:35.4, diam:0.12, hazard:false},
+  {name:"(2023 YZ2)", date:"2024-02-18", vel:125800, au:0.011, dist:1650000, ld:4.3, diam:1.24, hazard:true},
+  {name:"(2024 CA7)", date:"2024-03-02", vel:31900, au:0.143, dist:21400000, ld:55.7, diam:0.07, hazard:false},
+  {name:"(2024 DX9)", date:"2024-03-29", vel:67540, au:0.044, dist:6580000, ld:17.1, diam:0.33, hazard:false},
+  {name:"(2022 AP4)", date:"2024-04-14", vel:98720, au:0.037, dist:5550000, ld:14.4, diam:0.81, hazard:true},
+  {name:"(2024 EF2)", date:"2024-05-07", vel:22150, au:0.219, dist:32750000, ld:85.2, diam:0.04, hazard:false},
+  {name:"(2024 FM1)", date:"2024-06-22", vel:54320, au:0.062, dist:9270000, ld:24.1, diam:0.19, hazard:false},
+  {name:"(2024 GL5)", date:"2024-07-11", vel:141200, au:0.009, dist:1340000, ld:3.5, diam:2.10, hazard:true},
+  {name:"(2024 HN3)", date:"2024-08-03", vel:38670, au:0.108, dist:16120000, ld:41.9, diam:0.09, hazard:false},
+  {name:"(2021 TK)", date:"2024-09-17", vel:76890, au:0.033, dist:4950000, ld:12.9, diam:0.55, hazard:true},
+  {name:"(2024 JR7)", date:"2024-10-25", vel:18930, au:0.267, dist:39900000, ld:103.8, diam:0.03, hazard:false},
+];
+
+let hazardFilter = 'all';
+
+function updateRange(id, valId) {
+  const el = document.getElementById(id);
+  const v = parseFloat(el.value);
+  const out = document.getElementById(valId);
+  if(id === 'velocityRange') out.textContent = v.toLocaleString() + ' km/h';
+  else if(id === 'auRange') out.textContent = v.toFixed(2) + ' AU';
+  else if(id === 'ldRange') out.textContent = v + ' LD';
+  else if(id === 'diamRange') out.textContent = v.toFixed(1) + ' km';
+}
+
+function setHazard(val, btn) {
+  hazardFilter = val;
+  document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilters();
+}
+
+function applyFilters() {
+  const dateFrom = document.getElementById('dateFrom').value;
+  const dateTo = document.getElementById('dateTo').value;
+  const maxVel = parseFloat(document.getElementById('velocityRange').value);
+  const maxAU = parseFloat(document.getElementById('auRange').value);
+  const maxLD = parseFloat(document.getElementById('ldRange').value);
+  const minDiam = parseFloat(document.getElementById('diamRange').value);
+  const orbitBody = document.getElementById('orbitBody').value;
+
+  const filtered = sampleData.filter(r => {
+    if(r.date < dateFrom || r.date > dateTo) return false;
+    if(r.vel > maxVel) return false;
+    if(r.au > maxAU) return false;
+    if(r.ld > maxLD) return false;
+    if(r.diam < minDiam) return false;
+    if(hazardFilter === 'yes' && !r.hazard) return false;
+    if(hazardFilter === 'no' && r.hazard) return false;
+    return true;
+  });
+
+  renderTable(filtered);
+}
+
+function renderTable(data) {
+  const tbody = document.getElementById('tableBody');
+  document.getElementById('rowCount').textContent = data.length + ' records shown';
+  if(!data.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:32px;">No records match current filters</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td style="font-weight:600;color:#fff">${r.name}</td>
+      <td class="mono">${r.date}</td>
+      <td class="mono" style="color:var(--accent2)">${r.vel.toLocaleString()}</td>
+      <td class="mono">${r.au.toFixed(3)}</td>
+      <td class="mono">${r.dist.toLocaleString()}</td>
+      <td class="mono">${r.ld.toFixed(1)}</td>
+      <td class="mono">${r.diam.toFixed(2)} km</td>
+      <td><span class="hazard-badge ${r.hazard ? 'hazard-yes' : 'hazard-no'}">${r.hazard ? 'YES' : 'NO'}</span></td>
+    </tr>
+  `).join('');
+}
+
+// ─── SQL QUERIES ──────────────────────────────────────────
+const queries = [
+  `<span class="sql-cmt">-- Q01: Count how many times each asteroid has approached Earth</span>
+<span class="sql-kw">SELECT</span> a.name, <span class="sql-fn">COUNT</span>(ca.neo_reference_id) <span class="sql-kw">AS</span> approach_count
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">GROUP BY</span> a.name
+<span class="sql-kw">ORDER BY</span> approach_count <span class="sql-kw">DESC</span>;`,
+
+  `<span class="sql-cmt">-- Q02: Average velocity of each asteroid over multiple approaches</span>
+<span class="sql-kw">SELECT</span> a.name, <span class="sql-fn">ROUND</span>(<span class="sql-fn">AVG</span>(ca.relative_velocity_kmph), <span class="sql-num">2</span>) <span class="sql-kw">AS</span> avg_velocity
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">GROUP BY</span> a.name
+<span class="sql-kw">ORDER BY</span> avg_velocity <span class="sql-kw">DESC</span>;`,
+
+  `<span class="sql-cmt">-- Q03: Top 10 fastest asteroids</span>
+<span class="sql-kw">SELECT</span> a.name, <span class="sql-fn">MAX</span>(ca.relative_velocity_kmph) <span class="sql-kw">AS</span> max_velocity
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">GROUP BY</span> a.name
+<span class="sql-kw">ORDER BY</span> max_velocity <span class="sql-kw">DESC</span>
+<span class="sql-kw">LIMIT</span> <span class="sql-num">10</span>;`,
+
+  `<span class="sql-cmt">-- Q04: Hazardous asteroids with more than 3 approaches</span>
+<span class="sql-kw">SELECT</span> a.name, <span class="sql-fn">COUNT</span>(*) <span class="sql-kw">AS</span> approach_count
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">WHERE</span> a.is_potentially_hazardous_asteroid = <span class="sql-str">TRUE</span>
+<span class="sql-kw">GROUP BY</span> a.name
+<span class="sql-kw">HAVING</span> <span class="sql-fn">COUNT</span>(*) > <span class="sql-num">3</span>
+<span class="sql-kw">ORDER BY</span> approach_count <span class="sql-kw">DESC</span>;`,
+
+  `<span class="sql-cmt">-- Q05: Month with the most asteroid approaches</span>
+<span class="sql-kw">SELECT</span> <span class="sql-fn">DATE_FORMAT</span>(close_approach_date, <span class="sql-str">'%Y-%m'</span>) <span class="sql-kw">AS</span> month,
+       <span class="sql-fn">COUNT</span>(*) <span class="sql-kw">AS</span> total_approaches
+<span class="sql-kw">FROM</span> close_approach
+<span class="sql-kw">GROUP BY</span> month
+<span class="sql-kw">ORDER BY</span> total_approaches <span class="sql-kw">DESC</span>
+<span class="sql-kw">LIMIT</span> <span class="sql-num">1</span>;`,
+
+  `<span class="sql-cmt">-- Q06: Asteroid with the fastest ever approach speed</span>
+<span class="sql-kw">SELECT</span> a.name, ca.relative_velocity_kmph, ca.close_approach_date
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">ORDER BY</span> ca.relative_velocity_kmph <span class="sql-kw">DESC</span>
+<span class="sql-kw">LIMIT</span> <span class="sql-num">1</span>;`,
+
+  `<span class="sql-cmt">-- Q07: Sort asteroids by maximum estimated diameter</span>
+<span class="sql-kw">SELECT</span> name, estimated_diameter_max_km
+<span class="sql-kw">FROM</span> asteroids
+<span class="sql-kw">ORDER BY</span> estimated_diameter_max_km <span class="sql-kw">DESC</span>;`,
+
+  `<span class="sql-cmt">-- Q08: Asteroids whose closest approach is getting nearer over time</span>
+<span class="sql-kw">SELECT</span> a.name, ca.close_approach_date, ca.miss_distance_km
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">ORDER BY</span> a.name, ca.close_approach_date <span class="sql-kw">ASC</span>;
+<span class="sql-cmt">-- Then inspect in Python: check if miss_distance_km decreases</span>`,
+
+  `<span class="sql-cmt">-- Q09: Each asteroid's closest approach date and miss distance</span>
+<span class="sql-kw">SELECT</span> a.name, ca.close_approach_date, ca.miss_distance_km
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">WHERE</span> ca.miss_distance_km = (
+  <span class="sql-kw">SELECT MIN</span>(miss_distance_km)
+  <span class="sql-kw">FROM</span> close_approach ca2
+  <span class="sql-kw">WHERE</span> ca2.neo_reference_id = a.id
+)
+<span class="sql-kw">ORDER BY</span> ca.miss_distance_km <span class="sql-kw">ASC</span>;`,
+
+  `<span class="sql-cmt">-- Q10: Asteroids with velocity > 50,000 km/h</span>
+<span class="sql-kw">SELECT DISTINCT</span> a.name, ca.relative_velocity_kmph
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">WHERE</span> ca.relative_velocity_kmph > <span class="sql-num">50000</span>
+<span class="sql-kw">ORDER BY</span> ca.relative_velocity_kmph <span class="sql-kw">DESC</span>;`,
+
+  `<span class="sql-cmt">-- Q11: Count approaches per month</span>
+<span class="sql-kw">SELECT</span> <span class="sql-fn">DATE_FORMAT</span>(close_approach_date, <span class="sql-str">'%Y-%m'</span>) <span class="sql-kw">AS</span> month,
+       <span class="sql-fn">COUNT</span>(*) <span class="sql-kw">AS</span> approach_count
+<span class="sql-kw">FROM</span> close_approach
+<span class="sql-kw">GROUP BY</span> month
+<span class="sql-kw">ORDER BY</span> month;`,
+
+  `<span class="sql-cmt">-- Q12: Asteroid with highest brightness (lowest magnitude)</span>
+<span class="sql-kw">SELECT</span> name, absolute_magnitude_h
+<span class="sql-kw">FROM</span> asteroids
+<span class="sql-kw">ORDER BY</span> absolute_magnitude_h <span class="sql-kw">ASC</span>
+<span class="sql-kw">LIMIT</span> <span class="sql-num">1</span>;`,
+
+  `<span class="sql-cmt">-- Q13: Count hazardous vs non-hazardous asteroids</span>
+<span class="sql-kw">SELECT</span> is_potentially_hazardous_asteroid,
+       <span class="sql-fn">COUNT</span>(*) <span class="sql-kw">AS</span> total
+<span class="sql-kw">FROM</span> asteroids
+<span class="sql-kw">GROUP BY</span> is_potentially_hazardous_asteroid;`,
+
+  `<span class="sql-cmt">-- Q14: Asteroids passing closer than Moon (< 1 LD)</span>
+<span class="sql-kw">SELECT</span> a.name, ca.close_approach_date, ca.miss_distance_lunar
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">WHERE</span> ca.miss_distance_lunar < <span class="sql-num">1</span>
+<span class="sql-kw">ORDER BY</span> ca.miss_distance_lunar <span class="sql-kw">ASC</span>;`,
+
+  `<span class="sql-cmt">-- Q15: Asteroids within 0.05 AU</span>
+<span class="sql-kw">SELECT</span> a.name, ca.close_approach_date, ca.astronomical
+<span class="sql-kw">FROM</span> asteroids a
+<span class="sql-kw">JOIN</span> close_approach ca <span class="sql-kw">ON</span> a.id = ca.neo_reference_id
+<span class="sql-kw">WHERE</span> ca.astronomical < <span class="sql-num">0.05</span>
+<span class="sql-kw">ORDER BY</span> ca.astronomical <span class="sql-kw">ASC</span>;`
+];
+
+function showQuery(i) {
+  document.getElementById('sqlPreview').innerHTML = queries[i];
+}
+
+// ─── SIDEBAR QUERIES ──────────────────────────────────────
+const sidebarData = [
+  {title:"Top 10 Fastest Asteroids", rows:[
+    {name:"(2024 GL5)", val:"141,200 km/h"},
+    {name:"(2023 YZ2)", val:"125,800 km/h"},
+    {name:"(2022 AP4)", val:"98,720 km/h"},
+    {name:"(2024 AB3)", val:"87,432 km/h"},
+    {name:"(2021 TK)", val:"76,890 km/h"},
+    {name:"(2024 DX9)", val:"67,540 km/h"},
+    {name:"(2024 FM1)", val:"54,320 km/h"},
+    {name:"(2024 BK1)", val:"43,210 km/h"},
+  ]},
+  {title:"Hazardous NEOs — Approaches > 3", rows:[
+    {name:"(2022 AP4)", val:"7 approaches"},
+    {name:"(2024 AB3)", val:"5 approaches"},
+    {name:"(2023 YZ2)", val:"4 approaches"},
+  ]},
+  {title:"Closest Moon Passes (< 1 LD)", rows:[
+    {name:"(2024 GL5)", val:"0.003 AU · 3.5 LD"},
+    {name:"(2024 AB3)", val:"0.023 AU · 8.9 LD"},
+  ]},
+  {title:"Monthly Approach Count", rows:[
+    {name:"January 2024", val:"1,243 approaches"},
+    {name:"March 2024", val:"1,189 approaches"},
+    {name:"July 2024", val:"1,102 approaches"},
+    {name:"October 2024", val:"987 approaches"},
+    {name:"February 2024", val:"832 approaches"},
+  ]},
+  {title:"Avg Velocity by Asteroid", rows:[
+    {name:"(2024 GL5)", val:"141,200 km/h avg"},
+    {name:"(2023 YZ2)", val:"125,800 km/h avg"},
+    {name:"(2022 AP4)", val:"98,720 km/h avg"},
+    {name:"(2024 AB3)", val:"78,300 km/h avg"},
+  ]},
+  {title:"Within 0.05 AU", rows:[
+    {name:"(2024 GL5)", val:"0.009 AU"},
+    {name:"(2023 YZ2)", val:"0.011 AU"},
+    {name:"(2024 AB3)", val:"0.023 AU"},
+    {name:"(2022 AP4)", val:"0.037 AU"},
+    {name:"(2024 DX9)", val:"0.044 AU"},
+  ]},
+  {title:"Largest Diameter Asteroids", rows:[
+    {name:"(2024 GL5)", val:"2.10 km max diam"},
+    {name:"(2023 YZ2)", val:"1.24 km max diam"},
+    {name:"(2022 AP4)", val:"0.81 km max diam"},
+    {name:"(2024 AB3)", val:"0.48 km max diam"},
+    {name:"(2024 DX9)", val:"0.33 km max diam"},
+  ]},
+  {title:"Highest Brightness (Min Magnitude)", rows:[
+    {name:"(2024 GL5)", val:"Mag: 14.2"},
+    {name:"(2022 AP4)", val:"Mag: 16.1"},
+    {name:"(2023 YZ2)", val:"Mag: 17.8"},
+  ]},
+];
+
+function selectSidebarQuery(el, i) {
+  document.querySelectorAll('.ui-sidebar-query').forEach(q => q.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('uiQueryTitle').textContent = sidebarData[i].title;
+  const results = document.getElementById('uiResults');
+  results.innerHTML = sidebarData[i].rows.map(r => `
+    <div class="ui-result-row">
+      <span class="ui-result-name">${r.name}</span>
+      <span class="ui-result-val">${r.val}</span>
+    </div>
+  `).join('');
+}
+
+// ─── CHARTS ───────────────────────────────────────────────
+window.addEventListener('load', () => {
+  applyFilters();
+  selectSidebarQuery(document.querySelector('.ui-sidebar-query.active'), 0);
+
+  const dark = '#cde8ff';
+  const muted = '#5a8aa8';
+  const grid = 'rgba(0,200,255,0.08)';
+
+  // Hazardous Doughnut
+  new Chart(document.getElementById('hazardChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Non-Hazardous (82%)', 'Hazardous (18%)'],
+      datasets: [{
+        data: [82, 18],
+        backgroundColor: ['#00e5a0', '#ff3b3b'],
+        borderColor: ['#04342c', '#4a1b0c'],
+        borderWidth: 2,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '70%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: ctx => ' ' + ctx.label }
+        }
+      }
+    }
+  });
+
+  // Monthly Bar
+  new Chart(document.getElementById('monthChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      datasets: [{
+        label: 'Approaches',
+        data: [1243,832,1189,945,873,1034,1102,768,912,987,645,891],
+        backgroundColor: 'rgba(0,200,255,0.25)',
+        borderColor: '#00c8ff',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: muted, font: { family: 'Space Mono', size: 10 } }, grid: { color: grid }, border: { color: grid } },
+        y: { ticks: { color: muted, font: { family: 'Space Mono', size: 10 } }, grid: { color: grid }, border: { color: grid } }
+      }
+    }
+  });
+
+  // Velocity Histogram
+  new Chart(document.getElementById('velocityChart'), {
+    type: 'bar',
+    data: {
+      labels: ['0-20k','20-40k','40-60k','60-80k','80-100k','100-120k','120k+'],
+      datasets: [{
+        label: 'Count',
+        data: [320, 1850, 3200, 2450, 1340, 620, 220],
+        backgroundColor: 'rgba(255,107,53,0.25)',
+        borderColor: '#ff6b35',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: muted, font: { family: 'Space Mono', size: 9 } }, grid: { color: grid }, border: { color: grid } },
+        y: { ticks: { color: muted, font: { family: 'Space Mono', size: 10 } }, grid: { color: grid }, border: { color: grid } }
+      }
+    }
+  });
+
+  // Scatter: Lunar vs AU
+  const scatterData = sampleData.map(d => ({x: d.au, y: d.ld, r: d.diam * 5 + 4}));
+  new Chart(document.getElementById('distanceChart'), {
+    type: 'bubble',
+    data: {
+      datasets: [
+        {
+          label: 'Hazardous',
+          data: scatterData.filter((_, i) => sampleData[i].hazard),
+          backgroundColor: 'rgba(255,59,59,0.5)',
+          borderColor: '#ff3b3b', borderWidth: 1
+        },
+        {
+          label: 'Safe',
+          data: scatterData.filter((_, i) => !sampleData[i].hazard),
+          backgroundColor: 'rgba(0,229,160,0.4)',
+          borderColor: '#00e5a0', borderWidth: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      layout: { padding: 10 },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: { color: muted, font: { family: 'Space Mono', size: 10 }, boxWidth: 10, usePointStyle: true }
+        }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Astronomical Units (AU)', color: muted, font: { family: 'Space Mono', size: 10 } }, ticks: { color: muted, font: { size: 10 } }, grid: { color: grid }, border: { color: grid }, min: 0, max: 0.32 },
+        y: { title: { display: true, text: 'Lunar Distance (LD)', color: muted, font: { family: 'Space Mono', size: 10 } }, ticks: { color: muted, font: { size: 10 } }, grid: { color: grid }, border: { color: grid }, min: 0, max: 120 }
+      }
+    }
+  });
+
+  // Fade-in observer
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+});
+</script>
+</body>
+</html>
